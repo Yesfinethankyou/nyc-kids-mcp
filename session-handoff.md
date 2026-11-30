@@ -2,6 +2,21 @@
 
 ## What was done (most recent first)
 
+### Session 2026-11-29: ingest-health pass on zero-row sources (branch `fix/bpl-error-retry`)
+
+- Dashboard showed 7 sources `ok` with 0 events. Probed each: **bpl** API
+  intermittently returns `200 {"error": "no connection"}` and `_get_page` didn't
+  retry it — fixed (error/no-`response` bodies now retry; 3 new tests in
+  `test_bpl_parse.py`). Upstream was still down at probe time, so it yields 0
+  until BPL recovers.
+- **nypl** (Incapsula) and **qpl** (F5) wall this dev machine; NAS gets QPL but
+  NYPL shows 0 there too (unverified). **brooklyn_army_terminal** is seasonal
+  (no cards off-season) and now behind Radware from a dev box — docstring notes
+  the `edc.nyc/events` fallback. **bbg**, **city_parks_foundation**, **kccny**
+  are legitimately empty off-season / no upcoming.
+- Drift check can't flag sources already at a zero baseline. Local `.venv` is
+  stale (py3.14, no pip) — rebuild it before dev work.
+
 ### Session 2026-10-21 (later): fix red CI — two upstream majors floated into the test job (PR #91, branch `fix/ci-use-lockfile`)
 
 - **Symptom:** "Test and lint" failed on the PR #89 merge. Lint was clean;
