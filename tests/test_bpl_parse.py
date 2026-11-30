@@ -196,3 +196,54 @@ class TestParseRow:
         assert len(kept) == 10
         assert all(ev.borough == Borough.BROOKLYN for ev in kept)
         assert all(ev.source == "bpl" for ev in kept)
+
+
+# --- _get_page retry behavior (httpx.get monkeypatched; no network) ----------
+
+
+class _FakeResp:
+    def __init__(self, text: str):
+        self.text = text
+
+    def raise_for_status(self) -> None:
+        pass
+
+    def json(self):
+        return json.loads(self.text)
+
+
+def _run_get_page(monkeypatch, bodies):
+    from nyc_events.sources import bpl
+
+    calls = []
+
+    def fake_get(*a, **kw):
+        calls.append(1)
+        return _FakeResp(bodies[min(len(calls) - 1, len(bodies) - 1)])
+
+    monkeypatch.setattr(bpl.httpx, "get", fake_get)
+    monkeypatch.setattr(bpl, "RETRY_DELAY_SECONDS", 0)
+    return bpl.BPLSource()._get_page(1), calls
+
+
+def test_get_page_retries_json_error_body(monkeypatch):
+    good = json.dumps({"response": {"docs": [{"item_id": "1"}]}})
+    docs, calls = _run_get_page(
+        monkeypatch, ['{"error": "no connection"}', "", '{"foo": 1}', good]
+    )
+    assert docs == [{"item_id": "1"}]
+    assert len(calls) == 4
+
+
+def test_get_page_gives_up_after_retries(monkeypatch):
+    from nyc_events.sources import bpl
+
+    docs, calls = _run_get_page(monkeypatch, ['{"error": "no connection"}'])
+    assert docs == []
+    assert len(calls) == bpl.PAGE_RETRIES
+
+
+def test_get_page_empty_docs_is_not_retried(monkeypatch):
+    docs, calls = _run_get_page(monkeypatch, ['{"response": {"docs": []}}'])
+    assert docs == []
+    assert len(calls) == 1

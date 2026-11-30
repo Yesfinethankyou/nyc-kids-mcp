@@ -22,7 +22,8 @@ Data flow:
 
 Quirks:
   - The search endpoint is flaky: it intermittently returns HTTP 200 with an
-    empty body. `_get_page` retries with backoff before giving up.
+    empty body or a JSON error body (`{"error": "no connection"}`, no
+    `response` key). `_get_page` retries both with backoff before giving up.
   - All BPL branches are in Brooklyn, so borough is always BROOKLYN.
   - Library programs are free; price defaults to FREE unless the body names a
     dollar amount.
@@ -330,7 +331,15 @@ class BPLSource(Source):
                 resp.raise_for_status()
                 if resp.text.strip():
                     data = resp.json()
-                    return list((data.get("response") or {}).get("docs") or [])
+                    # A 200 carrying {"error": ...} (e.g. "no connection") or
+                    # no `response` key is a flake, not an empty page: retry.
+                    if (
+                        isinstance(data, dict)
+                        and not data.get("error")
+                        and isinstance(data.get("response"), dict)
+                    ):
+                        return list(data["response"].get("docs") or [])
+                    logger.debug("bpl: page %d attempt %d error body: %.200r", page, attempt, data)
             except (httpx.HTTPError, json.JSONDecodeError):
                 logger.debug("bpl: page %d attempt %d failed", page, attempt, exc_info=True)
             time.sleep(RETRY_DELAY_SECONDS)

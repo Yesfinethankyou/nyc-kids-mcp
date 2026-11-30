@@ -37,6 +37,18 @@ Quirks (verified live, 2026-06-15):
     card links to a ticketing host (dice.fm / posh.vip) → Price.PAID. After
     filtering out "Live Music Concert", no kept card on the captured page
     links to a ticketing host, but the rule is kept defensively.
+  - SEASONAL (checked 2026-11-30): the programming is the "Summer at the
+    Terminal" series (roughly May–Oct). Off-season the page has the
+    `events-full-width` wrapper but zero grid cards, so 0 events/`ok` is
+    expected from ~November to spring, not a scraper break.
+  - Bot wall changed: the June fetch got through Cloudflare via curl_cffi
+    Chrome impersonation; by 2026-11-30 brooklynarmyterminal.com served a
+    Radware "verifying your browser" challenge to curl_cffi from a dev
+    machine (the NAS may or may not see it — unverified). Don't try to defeat
+    the challenge. Fallback if the NAS gets walled once events return:
+    https://edc.nyc/events is the same BAT page, served to a plain request
+    with no wall, and robots.txt doesn't disallow /events on either host.
+    Selectors are unverified there (no cards to compare off-season).
   - The page's times are local wall-clock; we attach America/New_York so the
     stored datetime is tz-aware (db._iso normalizes to UTC on write and
     rejects naive datetimes). compute_id still keys off the NY-local calendar
